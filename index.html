@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Orkideene</title>
+  <meta name="description" content="Hvordan har orkideene det i dag?">
+  <meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1b19" media="(prefers-color-scheme: dark)">
+
+  <!-- Gjør at siden åpner som en app (uten Safari-linje) fra Hjem-skjermen -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Orkideene">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app" class="app">
+    <header class="hello">
+      <p class="hello__day" id="today"></p>
+      <h1 class="hello__title" id="greeting">Hei</h1>
+    </header>
+
+    <section class="placeholder" aria-live="polite">
+      <div class="placeholder__flower" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="96" height="96">
+          <g fill="var(--petal)" stroke="var(--petal-edge)" stroke-width="1">
+            <ellipse cx="32" cy="18" rx="9" ry="12"/>
+            <ellipse cx="18" cy="30" rx="12" ry="8"/>
+            <ellipse cx="46" cy="30" rx="12" ry="8"/>
+            <ellipse cx="24" cy="44" rx="8" ry="10"/>
+            <ellipse cx="40" cy="44" rx="8" ry="10"/>
+          </g>
+          <circle cx="32" cy="32" r="5" fill="var(--heart)"/>
+        </svg>
+      </div>
+      <p class="placeholder__text">Orkideene flytter snart inn her.</p>
+      <p class="placeholder__sub" id="mode"></p>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
