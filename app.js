@@ -20,6 +20,23 @@ const SETTINGS_KEY = demo ? "orkide.demo.plants" : "orkide.plants";
 const loadOverrides = () => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } };
 const saveOverrides = (o) => localStorage.setItem(SETTINGS_KEY, JSON.stringify(o));
 
+// ---------- Lys / mørk modus ----------
+// "auto" følger iPadens innstilling; "light"/"dark" overstyrer.
+const THEME_KEY = "orkide.theme";
+const getTheme = () => localStorage.getItem(THEME_KEY) || "auto";
+const effectiveDark = () => getTheme() === "dark" ||
+  (getTheme() === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+
+function applyTheme() {
+  const t = getTheme();
+  if (t === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", t);
+  const bg = effectiveDark() ? "#1c1b19" : "#f6f3ee";
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", bg));
+}
+function setTheme(t) { localStorage.setItem(THEME_KEY, t); applyTheme(); render(); }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyTheme(); render(); });
+
 // ---------- Data ----------
 function loadData() {
   if (demo) return makeDemo();
@@ -32,13 +49,23 @@ function withOverrides(plants) {
 }
 
 // ---------- Små byggeklosser ----------
-function flower(color, tone, size = 72) {
+// Om natten (22–07) sover de glade blomstene
+const isNight = (d = new Date()) => d.getHours() >= 22 || d.getHours() < 7;
+let flowerSeq = 0;
+
+function flower(color, tone, size = 72, { animate = true } = {}) {
   const p = PETALS[color] || PETALS.pink;
+  const sleeping = isNight() && (tone === "happy" || tone === "soon");
   const droop = tone === "thirsty" ? 'transform="rotate(8 32 34)"' : "";
   const faded = tone === "thirsty" ? 'opacity="0.75"' : "";
-  const eyes = tone === "away" || tone === "quiet"
+  const closed = tone === "away" || sleeping;
+  const eyes = closed
     ? '<path d="M27 31 q2 2 4 0 M33 31 q2 2 4 0" fill="none" stroke="#3a2a2f" stroke-width="1.3" stroke-linecap="round"/>'
-    : '<circle cx="29" cy="31" r="1.4" fill="#3a2a2f"/><circle cx="35" cy="31" r="1.4" fill="#3a2a2f"/>';
+    : '<g class="eyes"><circle cx="29" cy="31" r="1.4" fill="#3a2a2f"/><circle cx="35" cy="31" r="1.4" fill="#3a2a2f"/></g>';
+  // Hver blomst får sin egen takt, så de ikke svaier og blunker i kor
+  const n = flowerSeq++;
+  const style = `--sway-delay:${-((n * 2.3) % 7).toFixed(1)}s;--blink-delay:${(1.5 + (n * 3.7) % 9).toFixed(1)}s`;
+  const motion = !animate ? "" : tone === "away" ? "" : tone === "thirsty" ? "droopy" : sleeping ? "sleepy" : "swaying";
   const mouth = {
     happy:   '<path d="M28.5 35 q3.5 3.5 7 0" fill="none" stroke="#3a2a2f" stroke-width="1.3" stroke-linecap="round"/>',
     soon:    '<path d="M29 36 q3 1.5 6 0" fill="none" stroke="#3a2a2f" stroke-width="1.3" stroke-linecap="round"/>',
@@ -48,8 +75,9 @@ function flower(color, tone, size = 72) {
   }[tone] || "";
   const extra = tone === "away"
     ? '<path d="M50 10 q4 6 0 9 q-4 -3 0 -9z" fill="#7fb3e6" stroke="#3d7cc2" stroke-width="0.8"/>'
-    : tone === "quiet" ? '<text x="46" y="16" font-size="9" fill="#8a857c" font-family="system-ui">z</text>' : "";
-  return `<svg class="flower" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">
+    : sleeping ? '<g class="zzz"><text x="45" y="17" font-size="8" fill="#8a857c" font-family="system-ui">z</text><text x="50" y="11" font-size="6" fill="#8a857c" font-family="system-ui">z</text></g>'
+    : tone === "quiet" ? '<text x="47" y="16" font-size="9" fill="#8a857c" font-family="system-ui">?</text>' : "";
+  return `<svg class="flower ${motion}" style="${style}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">
     <g ${droop} ${faded} fill="${p.fill}" stroke="${p.edge}" stroke-width="1.2">
       <ellipse cx="32" cy="15" rx="9" ry="12"/>
       <ellipse cx="17" cy="29" rx="13" ry="8.5"/>
@@ -65,7 +93,7 @@ const ICONS = {
   moon: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   temp: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/></svg>',
   drop: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   battery: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M21 10.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="5.5" y="9.5" width="3" height="5" fill="currentColor"/></svg>',
 };
@@ -175,7 +203,7 @@ function renderSettings(data) {
   const plants = withOverrides(data.plants);
   const rows = plants.map((p) => `
     <div class="setting" data-id="${esc(p.id)}">
-      ${flower(p.color, "happy", 48)}
+      ${flower(p.color, "happy", 48, { animate: false })}
       <label class="setting__field">Navn
         <input type="text" value="${esc(p.name)}" maxlength="24" data-k="name" autocomplete="off">
       </label>
@@ -185,11 +213,22 @@ function renderSettings(data) {
       </label>
       <span class="setting__puck">${esc(p.puck || "")}</span>
     </div>`).join("");
+  const theme = getTheme();
+  const themeOpt = (v, label, icon) => `
+    <label class="seg__opt"><input type="radio" name="theme" value="${v}" ${theme === v ? "checked" : ""}>
+      <span>${icon}${label}</span></label>`;
   $("#view").innerHTML = `
     <a class="back" href="#">${ICONS.back} Ferdig</a>
+    <h2 class="section-title">Utseende</h2>
+    <div class="seg" role="radiogroup" aria-label="Utseende">
+      ${themeOpt("auto", "Automatisk", "")}${themeOpt("light", "Dag", ICONS.sun)}${themeOpt("dark", "Natt", ICONS.moon)}
+    </div>
+    <p class="hint">Automatisk følger iPaden: lyst om dagen og mørkt om kvelden hvis iPaden er stilt slik.</p>
     <h2 class="section-title">Plantene</h2>
     <section class="settings">${rows}</section>
     <p class="hint">Endringer lagres med en gang.${demo ? " I demoen lagres de bare på denne enheten." : ""}</p>`;
+  $("#view").querySelectorAll('input[name="theme"]').forEach((el) =>
+    el.addEventListener("change", () => setTheme(el.value)));
   $("#view").querySelectorAll(".setting").forEach((row) => {
     row.querySelectorAll("[data-k]").forEach((el) => {
       el.addEventListener("change", () => {
@@ -206,7 +245,7 @@ function renderSettings(data) {
 function renderWaiting() {
   $("#view").innerHTML = `
     <section class="empty">
-      ${flower("pink", "quiet", 120)}
+      ${flower("pink", "happy", 120)}
       <p class="empty__text">Orkideene flytter snart inn her.</p>
       <p class="empty__sub">Venter på første måling fra stasjonen.</p>
       <a class="button" href="?demo">Se demoen</a>
@@ -228,18 +267,30 @@ function renderHeader(now = new Date()) {
   $("#mode").textContent = demo ? "Demo med oppdiktede målinger" : (!firebaseConfig.projectId ? "Firebase er ikke satt opp" : "");
 }
 
+function renderNav(route, hasData) {
+  const dark = effectiveDark();
+  const themeBtn = `<button class="pill-btn" id="theme-toggle" type="button"
+      aria-label="${dark ? "Bytt til dag (lys)" : "Bytt til natt (mørk)"}">
+      ${dark ? ICONS.sun : ICONS.moon}<span>${dark ? "Dag" : "Natt"}</span></button>`;
+  const settingsBtn = route === "innstillinger" || !hasData ? "" :
+    `<a class="pill-btn" href="#innstillinger">${ICONS.sliders}<span>Innstillinger</span></a>`;
+  $("#nav").innerHTML = themeBtn + settingsBtn;
+  $("#theme-toggle").addEventListener("click", () => setTheme(effectiveDark() ? "light" : "dark"));
+}
+
 function render() {
+  flowerSeq = 0;
   renderHeader();
   const data = loadData();
   const route = location.hash.replace(/^#/, "");
-  $("#nav").innerHTML = route === "innstillinger" || !data ? "" :
-    `<a class="icon-btn" href="#innstillinger" aria-label="Innstillinger">${ICONS.gear}</a>`;
+  renderNav(route, !!data);
   if (!data) return renderWaiting();
   if (route.startsWith("plante/")) return renderDetail(data, decodeURIComponent(route.slice(7)));
   if (route === "innstillinger") return renderSettings(data);
   renderOverview(data);
 }
 
+applyTheme();
 window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
 setInterval(() => { if (!document.querySelector("input:focus, select:focus")) render(); }, 5 * 60e3);
