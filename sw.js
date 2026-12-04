@@ -1,11 +1,13 @@
 // Enkel service worker: appens egne filer caches, så den åpner også uten nett.
 // Bump VERSION når filene endres, så iPaden henter nye.
-const VERSION = "orkide-v1";
+const VERSION = "orkide-v2";
 const SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./engine.js",
+  "./demo.js",
   "./firebase-config.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
