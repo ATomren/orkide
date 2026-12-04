@@ -1,6 +1,7 @@
 import { firebaseConfig } from "./firebase-config.js";
-import { analyzePlant, analyzeWindow, relDays, clock } from "./engine.js";
+import { analyzePlant, analyzeWindow, relDays, relTime, clock } from "./engine.js";
 import { makeDemo } from "./demo.js";
+import * as cloud from "./cloud.js";
 
 const DAY = 24 * 3600e3;
 const params = new URLSearchParams(location.search);
@@ -21,32 +22,67 @@ const loadOverrides = () => { try { return JSON.parse(localStorage.getItem(SETTI
 const saveOverrides = (o) => localStorage.setItem(SETTINGS_KEY, JSON.stringify(o));
 
 // ---------- Lys / mørk modus ----------
-// "auto" følger iPadens innstilling; "light"/"dark" overstyrer.
+// "auto" følger klokka (mørkt 20–07); "light"/"dark" overstyrer.
 const THEME_KEY = "orkide.theme";
+const DARK_FROM = 20, DARK_UNTIL = 7;
 const getTheme = () => localStorage.getItem(THEME_KEY) || "auto";
-const effectiveDark = () => getTheme() === "dark" ||
-  (getTheme() === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+const effectiveDark = (d = new Date()) => getTheme() === "dark" ||
+  (getTheme() === "auto" && (d.getHours() >= DARK_FROM || d.getHours() < DARK_UNTIL));
 
 function applyTheme() {
-  const t = getTheme();
-  if (t === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", t);
-  const bg = effectiveDark() ? "#1c1b19" : "#f6f3ee";
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", bg));
+  const dark = effectiveDark();
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#1c1b19" : "#f6f3ee"));
 }
-function setTheme(t) { localStorage.setItem(THEME_KEY, t); applyTheme(); render(); }
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyTheme(); render(); });
+function setTheme(t) { localStorage.setItem(THEME_KEY, t); render(); }
 
 // ---------- Data ----------
-function loadData() {
-  if (demo) return makeDemo();
-  return null; // Kobles til Firestore når stasjonen finnes (steg 4)
+// Demo: oppdiktet. Ellers: Firestore, med sist hentede data lagret lokalt så appen åpner
+// med en gang (og virker uten nett).
+const CACHE_KEY = "orkide.cache";
+const live = { data: null, error: null, loading: false };
+try { live.data = JSON.parse(localStorage.getItem(CACHE_KEY)); } catch { /* tomt */ }
+
+async function refreshLive() {
+  if (demo || live.loading || !firebaseConfig.projectId) return;
+  live.loading = true;
+  try {
+    live.data = await cloud.loadAll();
+    live.error = null;
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(live.data)); } catch { /* full lagring */ }
+  } catch (e) {
+    live.error = e;
+  } finally {
+    live.loading = false;
+    // Ikke tegn på nytt mens noen skriver i et felt
+    if (!document.querySelector("input:focus, select:focus")) render();
+  }
 }
 
+function loadData() {
+  if (demo) return makeDemo();
+  return live.data ? { ...live.data, now: Date.now() } : null;
+}
+
+// I demoen lagres navn/farger lokalt; ellers ligger de i Firestore.
 function withOverrides(plants) {
+  if (!demo) return plants;
   const o = loadOverrides();
   return plants.map((p) => ({ ...p, ...(o[p.id] || {}) }));
 }
+
+// ---------- Innlogging (bare for den som setter opp; mamma trenger aldri logge inn) ----------
+const AUTH_KEY = "orkide.auth";
+cloud.onSessionChange((refreshToken, email) => {
+  if (refreshToken) localStorage.setItem(AUTH_KEY, JSON.stringify({ refreshToken, email }));
+  else localStorage.removeItem(AUTH_KEY);
+});
+const authReady = (async () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(AUTH_KEY));
+    if (saved?.refreshToken) await cloud.resume(saved.refreshToken, saved.email);
+  } catch { localStorage.removeItem(AUTH_KEY); }
+})();
 
 // ---------- Små byggeklosser ----------
 // Om natten (22–07) sover de glade blomstene
@@ -199,20 +235,49 @@ function renderDetail(data, id) {
 }
 
 // ---------- Skjerm: innstillinger ----------
-function renderSettings(data) {
-  const plants = withOverrides(data.plants);
-  const rows = plants.map((p) => `
+function plantRow(p, editable, pucks) {
+  const colorSel = `<select data-k="color" ${editable ? "" : "disabled"}>${Object.entries(PETALS).map(([k, v]) =>
+    `<option value="${k}" ${k === p.color ? "selected" : ""}>${v.label}</option>`).join("")}</select>`;
+  const puckOpts = [...new Set([p.puck, ...pucks.map((x) => x.id)])].filter(Boolean);
+  const puckSel = demo ? `<span class="setting__puck">${esc(p.puck || "")}</span>` :
+    `<label class="setting__field">Puck
+      <select data-k="puck" ${editable ? "" : "disabled"}>${puckOpts.map((id) =>
+        `<option value="${esc(id)}" ${id === p.puck ? "selected" : ""}>${esc(id)}</option>`).join("")}</select></label>`;
+  return `
     <div class="setting" data-id="${esc(p.id)}">
       ${flower(p.color, "happy", 48, { animate: false })}
       <label class="setting__field">Navn
-        <input type="text" value="${esc(p.name)}" maxlength="24" data-k="name" autocomplete="off">
+        <input type="text" value="${esc(p.name)}" maxlength="24" data-k="name" autocomplete="off" ${editable ? "" : "disabled"}>
       </label>
-      <label class="setting__field">Farge
-        <select data-k="color">${Object.entries(PETALS).map(([k, v]) =>
-          `<option value="${k}" ${k === p.color ? "selected" : ""}>${v.label}</option>`).join("")}</select>
-      </label>
-      <span class="setting__puck">${esc(p.puck || "")}</span>
-    </div>`).join("");
+      <label class="setting__field">Farge ${colorSel}</label>
+      ${puckSel}
+      ${!demo && editable ? `<button type="button" class="small-btn" data-act="newpot"
+          title="Bruk når en annen potte settes på pucken">Ny potte</button>` : ""}
+    </div>`;
+}
+
+async function saveField(id, fields) {
+  if (demo) {
+    const o = loadOverrides();
+    o[id] = { ...(o[id] || {}), ...fields };
+    saveOverrides(o);
+    return render();
+  }
+  try {
+    await cloud.update(`plants/${id}`, fields);
+    await refreshLive();
+  } catch (e) {
+    alert(`Kunne ikke lagre: ${e.message}`);
+  }
+}
+
+function renderSettings(data) {
+  const user = cloud.currentUser();
+  const editable = demo || !!user;
+  const plants = withOverrides(data.plants);
+  const pucks = data.pucks || [];
+  const rows = plants.map((p) => plantRow(p, editable, pucks)).join("");
+  const unassigned = pucks.filter((k) => !plants.some((p) => p.puck === k.id));
   const theme = getTheme();
   const themeOpt = (v, label, icon) => `
     <label class="seg__opt"><input type="radio" name="theme" value="${v}" ${theme === v ? "checked" : ""}>
@@ -221,34 +286,82 @@ function renderSettings(data) {
     <a class="back" href="#">${ICONS.back} Ferdig</a>
     <h2 class="section-title">Utseende</h2>
     <div class="seg" role="radiogroup" aria-label="Utseende">
-      ${themeOpt("auto", "Automatisk", "")}${themeOpt("light", "Dag", ICONS.sun)}${themeOpt("dark", "Natt", ICONS.moon)}
+      ${themeOpt("auto", "Automatisk", "")}${themeOpt("light", "Lys", ICONS.sun)}${themeOpt("dark", "Mørk", ICONS.moon)}
     </div>
-    <p class="hint">Automatisk følger iPaden: lyst om dagen og mørkt om kvelden hvis iPaden er stilt slik.</p>
+    <p class="hint">Automatisk er lys om dagen og mørk fra kl. ${DARK_FROM} til kl. ${String(DARK_UNTIL).padStart(2, "0")}.</p>
     <h2 class="section-title">Plantene</h2>
-    <section class="settings">${rows}</section>
-    <p class="hint">Endringer lagres med en gang.${demo ? " I demoen lagres de bare på denne enheten." : ""}</p>`;
+    <section class="settings">${rows || '<p class="hint">Ingen planter ennå.</p>'}</section>
+    ${editable && unassigned.length ? `
+      <h2 class="section-title">Nye pucker stasjonen har funnet</h2>
+      <section class="settings">${unassigned.map((k) => `
+        <div class="setting setting--new">
+          <div><strong>${esc(k.id)}</strong><div class="hint" style="margin:4px 0 0">Veier nå ${Math.round(k.g ?? 0)} g · ${k.t ? relTime(k.t) : ""}</div></div>
+          <button type="button" class="small-btn" data-add="${esc(k.id)}">Legg til som plante</button>
+        </div>`).join("")}</section>` : ""}
+    <p class="hint">${demo ? "Endringer lagres med en gang, men i demoen bare på denne enheten."
+      : editable ? "Endringer lagres med en gang og vises på alle enheter." : ""}</p>
+    ${demo ? "" : user ? `
+      <p class="hint">Logget inn som ${esc(user.email)}. <button type="button" class="link-btn" id="logout">Logg ut</button></p>`
+      : `
+      <h2 class="section-title">Endre planter</h2>
+      <form class="login" id="login">
+        <p class="hint" style="margin-top:0">Bare for den som har satt opp appen. Til vanlig bruk trengs ingen innlogging.</p>
+        <label class="setting__field">E-post <input type="email" name="email" autocomplete="username" required></label>
+        <label class="setting__field">Passord <input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="small-btn" type="submit">Logg inn</button>
+        <p class="login__error" id="login-error" role="alert"></p>
+      </form>`}`;
+
   $("#view").querySelectorAll('input[name="theme"]').forEach((el) =>
     el.addEventListener("change", () => setTheme(el.value)));
-  $("#view").querySelectorAll(".setting").forEach((row) => {
-    row.querySelectorAll("[data-k]").forEach((el) => {
+  $("#view").querySelectorAll(".setting[data-id]").forEach((row) => {
+    const id = row.dataset.id;
+    row.querySelectorAll("[data-k]").forEach((el) =>
       el.addEventListener("change", () => {
-        const o = loadOverrides();
-        o[row.dataset.id] = { ...(o[row.dataset.id] || {}), [el.dataset.k]: el.value.trim() || undefined };
-        saveOverrides(o);
-        if (el.dataset.k === "color") render();
-      });
+        const v = el.value.trim();
+        if (el.dataset.k === "name" && !v) return;
+        saveField(id, { [el.dataset.k]: v });
+      }));
+    row.querySelector('[data-act="newpot"]')?.addEventListener("click", () => {
+      if (confirm("Står det en ny potte på denne pucken? Da glemmer appen den gamle vekten og lærer på nytt.")) {
+        saveField(id, { since: Date.now() });
+      }
     });
+  });
+  $("#view").querySelectorAll("[data-add]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const puck = btn.dataset.add;
+      saveField(`p-${puck}`, { name: "Ny orkidé", color: "pink", puck, since: Date.now(), order: plants.length });
+    }));
+  $("#logout")?.addEventListener("click", () => { cloud.signOut(); render(); });
+  $("#login")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const errEl = $("#login-error");
+    errEl.textContent = "";
+    try {
+      await cloud.signIn(String(f.get("email")).trim(), String(f.get("password")));
+      render();
+    } catch {
+      errEl.textContent = "Feil e-post eller passord.";
+    }
   });
 }
 
 // ---------- Tom tilstand ----------
-function renderWaiting() {
+function renderWaiting(data) {
+  const pucks = data?.pucks?.length || 0;
+  const [title, sub] = live.loading && !data ? ["Henter orkideene …", ""]
+    : live.error && !data ? ["Får ikke kontakt akkurat nå.", "Sjekk at iPaden er på nett."]
+    : pucks ? ["Stasjonen har funnet " + (pucks === 1 ? "én puck" : `${pucks} pucker`) + ".",
+               "Gå til Innstillinger og gi dem navn."]
+    : ["Orkideene flytter snart inn her.", "Venter på første måling fra stasjonen."];
   $("#view").innerHTML = `
     <section class="empty">
       ${flower("pink", "happy", 120)}
-      <p class="empty__text">Orkideene flytter snart inn her.</p>
-      <p class="empty__sub">Venter på første måling fra stasjonen.</p>
-      <a class="button" href="?demo">Se demoen</a>
+      <p class="empty__text">${esc(title)}</p>
+      ${sub ? `<p class="empty__sub">${esc(sub)}</p>` : ""}
+      ${pucks ? `<a class="button" href="#innstillinger">Innstillinger</a>` : `<a class="button" href="?demo">Se demoen</a>`}
     </section>`;
 }
 
@@ -264,14 +377,17 @@ function renderHeader(now = new Date()) {
   const day = now.toLocaleDateString("nb-NO", { weekday: "long", day: "numeric", month: "long" });
   $("#today").textContent = day.charAt(0).toUpperCase() + day.slice(1);
   $("#greeting").textContent = greetingFor(now.getHours());
-  $("#mode").textContent = demo ? "Demo med oppdiktede målinger" : (!firebaseConfig.projectId ? "Firebase er ikke satt opp" : "");
+  $("#mode").textContent = demo ? "Demo med oppdiktede målinger"
+    : !firebaseConfig.projectId ? "Firebase er ikke satt opp"
+    : live.error && live.data ? "Ingen kontakt akkurat nå – viser det som sist ble hentet"
+    : "";
 }
 
 function renderNav(route, hasData) {
   const dark = effectiveDark();
   const themeBtn = `<button class="pill-btn" id="theme-toggle" type="button"
-      aria-label="${dark ? "Bytt til dag (lys)" : "Bytt til natt (mørk)"}">
-      ${dark ? ICONS.sun : ICONS.moon}<span>${dark ? "Dag" : "Natt"}</span></button>`;
+      aria-label="${dark ? "Bytt til lys" : "Bytt til mørk"}">
+      ${dark ? ICONS.sun : ICONS.moon}<span>${dark ? "Lys" : "Mørk"}</span></button>`;
   const settingsBtn = route === "innstillinger" || !hasData ? "" :
     `<a class="pill-btn" href="#innstillinger">${ICONS.sliders}<span>Innstillinger</span></a>`;
   $("#nav").innerHTML = themeBtn + settingsBtn;
@@ -280,21 +396,25 @@ function renderNav(route, hasData) {
 
 function render() {
   flowerSeq = 0;
+  applyTheme(); // også når klokka passerer 20 eller 07
   renderHeader();
   const data = loadData();
   const route = location.hash.replace(/^#/, "");
   renderNav(route, !!data);
-  if (!data) return renderWaiting();
+  if (data && route === "innstillinger") return renderSettings(data);
+  if (!data || !data.plants.length) return renderWaiting(data);
   if (route.startsWith("plante/")) return renderDetail(data, decodeURIComponent(route.slice(7)));
-  if (route === "innstillinger") return renderSettings(data);
   renderOverview(data);
 }
 
+const busy = () => document.querySelector("input:focus, select:focus");
 applyTheme();
 window.addEventListener("hashchange", () => { render(); window.scrollTo(0, 0); });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
-setInterval(() => { if (!document.querySelector("input:focus, select:focus")) render(); }, 5 * 60e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { render(); refreshLive(); } });
+setInterval(() => { if (!busy()) { render(); refreshLive(); } }, 5 * 60e3);
 render();
+authReady.then(() => { if (location.hash === "#innstillinger") render(); });
+refreshLive();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});

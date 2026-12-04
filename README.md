@@ -8,10 +8,36 @@ En liten app som viser hvordan orkideene har det: hvem er glade, hvem er tørste
 
 Demo uten maskinvare: legg til `?demo` i adressen.
 
+## Test-stasjon
+
+`tools/fake-station.mjs` sender målinger til Firestore akkurat slik den ekte stasjonen skal, så appen kan testes uten maskinvare.
+Krever `tools/station.local.json` med stasjons-brukerens e-post og passord (ligger ikke i git).
+
+```
+node tools/fake-station.mjs historikk   # 5 dager med målinger
+node tools/fake-station.mjs vann        # potta blir vannet
+node tools/fake-station.mjs borte       # potta løftes av
+node tools/fake-station.mjs kjor 30     # ny måling hvert 30. sekund
+```
+
+## Data i Firestore
+
+| Dokument | Innhold | Skrives av |
+|---|---|---|
+| `pucks/{puck}` | siste måling fra pucken | stasjonen |
+| `readings/{puck}_{dag}` | alle målinger én UTC-dag | stasjonen |
+| `window/latest` | lys, temperatur, luftfuktighet | stasjonen |
+| `plants/{id}` | navn, farge, puck, `since` (ny potte) | eieren, via Innstillinger |
+
+Reglene står i `firestore.rules` (lim inn i Firebase-konsollen).
+
 ## Filer
 
 | Fil | Hva |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | Selve appen |
+| `engine.js` | Humør-motoren: vanninger, tørr/våt, dager til tørst |
+| `cloud.js` | Firestore og innlogging (REST, ingen SDK) |
+| `demo.js` | Oppdiktede data for `?demo` |
 | `firebase-config.js` | Offentlig web-konfigurasjon for Firebase |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Gjør at den oppfører seg som en app og virker uten nett |

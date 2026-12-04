@@ -1,6 +1,6 @@
 // Enkel service worker: appens egne filer caches, så den åpner også uten nett.
 // Bump VERSION når filene endres, så iPaden henter nye.
-const VERSION = "orkide-v3";
+const VERSION = "orkide-v4";
 const SHELL = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const SHELL = [
   "./app.js",
   "./engine.js",
   "./demo.js",
+  "./cloud.js",
   "./firebase-config.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
@@ -33,7 +34,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== location.origin) return;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" }) // spør alltid serveren om nyeste versjon
       .then((res) => {
         const copy = res.clone();
         caches.open(VERSION).then((c) => c.put(event.request, copy));

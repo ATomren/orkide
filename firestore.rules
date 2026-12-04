@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// Hvem får gjøre hva i databasen:
+// - Alle kan lese (det er bare plantevekter og temperatur, og appen på iPaden skal slippe innlogging).
+// - Bare stasjonen (og eieren) kan skrive målinger.
+// - Bare eieren kan endre plantene (navn, farge, puck).
+// Lim inn i Firebase-konsollen: Firestore Database → Rules → Publish.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner()   { return request.auth != null && request.auth.uid == 'OWNER_UID'; }
+    function isStation() { return request.auth != null && request.auth.uid == 'STATION_UID'; }
+
+    match /plants/{plant} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    match /pucks/{puck} {
+      allow read: if true;
+      allow write: if isStation() || isOwner();
+    }
+
+    match /readings/{day} {
+      allow read: if true;
+      allow write: if isStation() || isOwner();
+    }
+
+    match /window/{doc} {
+      allow read: if true;
+      allow write: if isStation() || isOwner();
+    }
+  }
+}
