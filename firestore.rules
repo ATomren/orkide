@@ -10,7 +10,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function isOwner()   { return request.auth != null && request.auth.uid == '1shqRCeJM4RpBG8BGPe8IDuklvh2'; }
-    function isStation() { return request.auth != null && request.auth.uid == 'xTzKpEqKvpRjWBObiZvF4y23ow13'; }
+    function isStation() { return request.auth != null && request.auth.uid == 'WoU7Emexv3c8AY94XIN0MVOwlz53'; }
 
     match /plants/{plant} {
       allow read: if true;
