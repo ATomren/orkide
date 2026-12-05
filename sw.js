@@ -1,6 +1,6 @@
 // Enkel service worker: appens egne filer caches, så den åpner også uten nett.
 // Bump VERSION når filene endres, så iPaden henter nye.
-const VERSION = "orkide-v4";
+const VERSION = "orkide-v5";
 const SHELL = [
   "./",
   "./index.html",

@@ -354,7 +354,7 @@ function renderWaiting(data) {
   const [title, sub] = live.loading && !data ? ["Henter orkideene …", ""]
     : live.error && !data ? ["Får ikke kontakt akkurat nå.", "Sjekk at iPaden er på nett."]
     : pucks ? ["Stasjonen har funnet " + (pucks === 1 ? "én puck" : `${pucks} pucker`) + ".",
-               "Gå til Innstillinger og gi dem navn."]
+               pucks === 1 ? "Gå til Innstillinger og gi den et navn." : "Gå til Innstillinger og gi dem navn."]
     : ["Orkideene flytter snart inn her.", "Venter på første måling fra stasjonen."];
   $("#view").innerHTML = `
     <section class="empty">
