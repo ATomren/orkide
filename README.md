@@ -11,7 +11,11 @@ Demo uten maskinvare: legg til `?demo` i adressen.
 ## Test-stasjon
 
 `tools/fake-station.mjs` sender målinger til Firestore akkurat slik den ekte stasjonen skal, så appen kan testes uten maskinvare.
-Krever `tools/station.local.json` med stasjons-brukerens e-post og passord (ligger ikke i git).
+Passordet til stasjons-brukeren hentes fra Macens nøkkelring, aldri fra en fil. Legg det inn én gang:
+
+```
+security add-generic-password -a stasjon@orkide.invalid -s orkide-station -w
+```
 
 ```
 node tools/fake-station.mjs historikk   # 5 dager med målinger

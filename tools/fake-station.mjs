@@ -10,16 +10,19 @@
 //
 //   --puck=navn   hvilken puck det gjelder (standard: puck-test)
 //
-// Innlogging (stasjons-brukeren) leses fra tools/station.local.json, som ikke legges i git:
-//   { "email": "stasjon@…", "password": "…" }
+// Passordet til stasjons-brukeren hentes fra Macens nøkkelring (aldri fra en fil).
+// Legg det inn én gang (du blir spurt om passordet, og det vises ikke):
+//   security add-generic-password -a stasjon@orkide.invalid -s orkide-station -w
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import * as cloud from "../cloud.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const CRED_FILE = join(here, "station.local.json");
+const STATION_EMAIL = "stasjon@orkide.invalid";
+const KEYCHAIN_SERVICE = "orkide-station";
 const STATE_FILE = join(here, "fake-state.local.json");
 const MIN = 60e3, DAY = 24 * 60 * MIN;
 
@@ -42,12 +45,17 @@ function windowNow(t = Date.now()) {
 }
 
 async function login() {
-  if (!existsSync(CRED_FILE)) {
-    console.error(`Mangler ${CRED_FILE}\nLag den med innholdet: { "email": "stasjonens e-post", "password": "stasjonens passord" }`);
+  let password;
+  try {
+    password = execFileSync("security", ["find-generic-password", "-a", STATION_EMAIL, "-s", KEYCHAIN_SERVICE, "-w"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    console.error("Fant ikke stasjonens passord i nøkkelringen. Legg det inn én gang med:\n" +
+      `  security add-generic-password -a ${STATION_EMAIL} -s ${KEYCHAIN_SERVICE} -w`);
     process.exit(1);
   }
-  const { email, password } = JSON.parse(readFileSync(CRED_FILE, "utf8"));
-  const user = await cloud.signIn(email, password);
+  const user = await cloud.signIn(STATION_EMAIL, password);
+  password = null;
   console.log(`Logget inn som stasjonen (${user.email})`);
 }
 
