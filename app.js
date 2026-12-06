@@ -228,7 +228,7 @@ function renderDetail(data, id) {
         <p class="detail__text">${esc(a.detail || "")}</p>
       </div>
     </section>
-    <h2 class="section-title">Siste to uker</h2>
+    <h2 class="section-title">Siste fire uker</h2>
     <div class="chart-wrap">${weightChart(readings, a, data.now)}
       <p class="chart-help">Vekten går sakte ned når barken tørker, og hopper opp når hun vanner.</p></div>
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
