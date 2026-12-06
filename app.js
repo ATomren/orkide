@@ -171,6 +171,13 @@ function renderOverview(data) {
 }
 
 // ---------- Skjerm: plantedetalj ----------
+function isoWeek(ms) {
+  const d = new Date(ms); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); // torsdagen i samme uke
+  const jan4 = new Date(d.getFullYear(), 0, 4);
+  return 1 + Math.round(((d - jan4) / 86400e3 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
+}
+
 function weightChart(readings, a, now) {
   const W = 680, H = 220, L = 8, R = 8, T = 26, B = 28;
   const SPAN_DAYS = 28;
@@ -196,14 +203,19 @@ function weightChart(readings, a, now) {
   const drops = a.waterings.filter((w) => w.t >= from).map((w) =>
     `<g class="drop-mark"><line x1="${x(w.t)}" x2="${x(w.t)}" y1="${T - 6}" y2="${H - B}"/>
      <path d="M${x(w.t)} ${T - 22} q5 7 0 10 q-5 -3 0 -10z"/></g>`).join("");
-  const ticks = [];
-  for (let k = 0; k <= SPAN_DAYS; k += 4) {
-    const t = now - (SPAN_DAYS - k) * DAY;
-    const lbl = k === SPAN_DAYS ? "i dag" : new Date(t).toLocaleDateString("nb-NO", { weekday: "short" }).replace(".", "");
-    ticks.push(`<text x="${x(t)}" y="${H - 8}" text-anchor="${k === 0 ? "start" : k === SPAN_DAYS ? "end" : "middle"}" class="chart-label">${lbl}</text>`);
+  // Stiplet linje hver mandag kl. 00:00, med ukenummer
+  const weeks = [];
+  const m = new Date(from); m.setHours(0, 0, 0, 0);
+  m.setDate(m.getDate() + ((8 - m.getDay()) % 7)); // neste mandag
+  for (; m.getTime() < now; m.setDate(m.getDate() + 7)) {
+    const t = m.getTime();
+    if (t <= from + 0.3 * DAY) continue;
+    weeks.push(`<line x1="${x(t)}" x2="${x(t)}" y1="${T - 6}" y2="${H - B}" class="week"/>
+      <text x="${x(t) + 6}" y="${H - 8}" class="chart-label">uke ${isoWeek(t)}</text>`);
   }
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vekten de siste 28 dagene, med vanninger markert">
-    ${guide(a.wet, "nyvannet")}${guide(a.dry, "tørr")}${drops}
+  const ticks = [`<text x="${W - R}" y="${H - 8}" text-anchor="end" class="chart-label">i dag</text>`];
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vekten de siste 28 dagene, med vanninger og uker markert">
+    ${weeks.join("")}${guide(a.wet, "nyvannet")}${guide(a.dry, "tørr")}${drops}
     <path d="${d}" class="line"/>${ticks.join("")}</svg>`;
 }
 
