@@ -134,7 +134,8 @@ a { color: inherit; }
 .chart { width: 100%; height: auto; display: block; }
 .chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .guide { stroke: var(--text-soft); stroke-width: 1; stroke-dasharray: 4 5; opacity: 0.5; }
-.chart .week { stroke: var(--text-soft); stroke-width: 1; stroke-dasharray: 2 5; opacity: 0.45; }
+.chart .chart-label.small { font-size: 11px; }
+.chart .chart-label.today { font-weight: 700; fill: var(--text); }
 .chart .chart-label { font-size: 13px; fill: var(--text-soft); }
 .chart .drop-mark line { stroke: var(--away); stroke-width: 1; opacity: 0.35; }
 .chart .drop-mark path { fill: var(--away-bg); stroke: var(--away); stroke-width: 1; }

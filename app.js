@@ -171,15 +171,12 @@ function renderOverview(data) {
 }
 
 // ---------- Skjerm: plantedetalj ----------
-function isoWeek(ms) {
-  const d = new Date(ms); d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); // torsdagen i samme uke
-  const jan4 = new Date(d.getFullYear(), 0, 4);
-  return 1 + Math.round(((d - jan4) / 86400e3 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
-}
+const HOURMS = 3600e3;
+const dayShort = (ms) => new Date(ms).toLocaleDateString("nb-NO", { weekday: "short" }).replace(".", "");
+const monthShort = (ms) => new Date(ms).toLocaleDateString("nb-NO", { month: "short" }).replace(".", "");
 
 function weightChart(readings, a, now) {
-  const W = 680, H = 220, L = 8, R = 8, T = 26, B = 28;
+  const W = 680, H = 244, L = 8, R = 8, T = 26, B = 52;
   const SPAN_DAYS = 28;
   const from = now - SPAN_DAYS * DAY;
   const pts = readings.filter((r) => r.t >= from);
@@ -202,20 +199,21 @@ function weightChart(readings, a, now) {
      <text x="${W - R}" y="${y(g) - 5}" text-anchor="end" class="chart-label">${label}</text>`;
   const drops = a.waterings.filter((w) => w.t >= from).map((w) =>
     `<g class="drop-mark"><line x1="${x(w.t)}" x2="${x(w.t)}" y1="${T - 6}" y2="${H - B}"/>
-     <path d="M${x(w.t)} ${T - 22} q5 7 0 10 q-5 -3 0 -10z"/></g>`).join("");
-  // Stiplet linje hver mandag kl. 00:00, med ukenummer
-  const weeks = [];
-  const m = new Date(from); m.setHours(0, 0, 0, 0);
-  m.setDate(m.getDate() + ((8 - m.getDay()) % 7)); // neste mandag
-  for (; m.getTime() < now; m.setDate(m.getDate() + 7)) {
-    const t = m.getTime();
-    if (t <= from + 0.3 * DAY) continue;
-    weeks.push(`<line x1="${x(t)}" x2="${x(t)}" y1="${T - 6}" y2="${H - B}" class="week"/>
-      <text x="${x(t) + 6}" y="${H - 8}" class="chart-label">uke ${isoWeek(t)}</text>`);
+     <path d="M${x(w.t)} ${T - 22} q5 7 0 10 q-5 -3 0 -10z"/>
+     <text x="${x(w.t) + (x(w.t) > W - 120 ? -9 : 9)}" y="${T - 13}" text-anchor="${x(w.t) > W - 120 ? "end" : "start"}" class="chart-label small">(${dayShort(w.t)}. ${String(new Date(w.t).getDate()).padStart(2, "0")}. ${monthShort(w.t)})</text></g>`).join("");
+  // Hver dag som tekst på skrå (45°), midt på døgnet
+  const ticks = [];
+  const day = new Date(from); day.setHours(12, 0, 0, 0);
+  for (; day.getTime() <= now + 12 * HOURMS; day.setDate(day.getDate() + 1)) {
+    const noon = day.getTime();
+    const isToday = new Date(now).toDateString() === day.toDateString();
+    const tx = x(Math.min(noon, now));
+    if (tx < L + 18 || noon < from) continue;
+    const lbl = isToday ? "i dag" : `${dayShort(noon)} ${day.getDate()}`;
+    ticks.push(`<text transform="translate(${tx.toFixed(1)} ${H - B + 12}) rotate(-45)" text-anchor="end" class="chart-label small${isToday ? " today" : ""}">${lbl}</text>`);
   }
-  const ticks = [`<text x="${W - R}" y="${H - 8}" text-anchor="end" class="chart-label">i dag</text>`];
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vekten de siste 28 dagene, med vanninger og uker markert">
-    ${weeks.join("")}${guide(a.wet, "nyvannet")}${guide(a.dry, "tørr")}${drops}
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vekten de siste 28 dagene, med vanninger markert">
+    ${guide(a.wet, "nyvannet")}${guide(a.dry, "tørr")}${drops}
     <path d="${d}" class="line"/>${ticks.join("")}</svg>`;
 }
 
