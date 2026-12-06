@@ -9,7 +9,7 @@ export const TUNING = {
   wateringJumpGrams: 40,    // økning større enn dette mellom to målinger = vanning
   offlineAfterMs: 2 * HOUR, // ingen måling på så lenge = ingen kontakt
   thirstyLevel: 0.12,       // under 12 % vann igjen = tørst
-  soonDays: 2,              // tørst innen så mange dager = "tørst snart"
+  soonDays: 3,              // tørst innen så mange dager = "tørst snart"
   defaultSpanGrams: 120,    // antatt forskjell tørr/våt før appen har lært
   lowBatteryVolts: 2.65,
 };

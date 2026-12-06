@@ -1,4 +1,4 @@
-// Oppdiktede, men realistiske data: 14 dager med målinger hvert 15. minutt.
+// Oppdiktede, men realistiske data: 35 dager med målinger hvert 15. minutt.
 // Samme form som Firestore-dataene får senere, så skjermene ikke merker forskjell.
 
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -12,16 +12,16 @@ function rng(seed) {
 
 const PROFILES = [
   // dry = vekt tørr (potte+bark+plante), span = vann den tar opp, rate = gram/dag
-  { id: "rosa", name: "Rosa", color: "pink", dry: 1552, span: 128, rate: 19, lastWaterDaysAgo: 1.8 },
-  { id: "snohvit", name: "Snøhvit", color: "white", dry: 1498, span: 118, rate: 17, lastWaterDaysAgo: 6.9, awayMinAgo: 38 },
-  { id: "lise", name: "Lilla Lise", color: "purple", dry: 1476, span: 122, rate: 18, lastWaterDaysAgo: 8.6 },
-  { id: "gullet", name: "Gullet", color: "yellow", dry: 1611, span: 135, rate: 21, lastWaterDaysAgo: 5.4 },
+  { id: "rosa", name: "Rosa", color: "pink", dry: 1552, span: 128, rate: 12.5, cycle: 10, lastWaterDaysAgo: 1.8 },
+  { id: "snohvit", name: "Snøhvit", color: "white", dry: 1498, span: 118, rate: 11, cycle: 11, lastWaterDaysAgo: 6.9, awayMinAgo: 38 },
+  { id: "lise", name: "Lilla Lise", color: "purple", dry: 1476, span: 122, rate: 12, cycle: 11, lastWaterDaysAgo: 10.5 },
+  { id: "gullet", name: "Gullet", color: "yellow", dry: 1611, span: 135, rate: 13, cycle: 10, lastWaterDaysAgo: 8.5 },
 ];
 
 function plantReadings(p, now, rand) {
-  const start = now - 14 * DAY;
+  const start = now - 35 * DAY;
   const lastWater = now - p.lastWaterDaysAgo * DAY;
-  const waterings = [lastWater - 14 * DAY, lastWater - 7.2 * DAY, lastWater];
+  const waterings = [3, 2, 1].map((k) => lastWater - k * p.cycle * DAY).concat(lastWater);
   const awayStart = p.awayMinAgo != null ? now - p.awayMinAgo * MIN : null;
   const out = [];
   let volts = 3.08 - rand() * 0.04;

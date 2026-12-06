@@ -175,16 +175,24 @@ export function readingWrites(puck, points) {
   return writes;
 }
 
-/** Hent alt appen trenger: planter, pucker, vinduet og målinger for de siste 15 dagene. */
+const HISTORY_DAYS = 35;
+const oldDays = new Map(); // dokument-sti -> målinger for ferdige dager
+
+/** Hent alt appen trenger: planter, pucker, vinduet og målinger for de siste 35 dagene. */
 export async function loadAll(now = Date.now()) {
   const [plantsRaw, pucks, win] = await Promise.all([list("plants"), list("pucks"), get("window/latest")]);
   const plants = plantsRaw
     .filter((p) => p.puck)
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || String(a.name).localeCompare(String(b.name), "nb"));
   const days = [];
-  for (let i = 14; i >= 0; i--) days.push(utcDay(now - i * 86400e3));
+  for (let i = HISTORY_DAYS - 1; i >= 0; i--) days.push(utcDay(now - i * 86400e3));
+  const fresh = new Set([utcDay(now), utcDay(now - 86400e3)]); // eldre dager er ferdige og hentes bare én gang
   const paths = plants.flatMap((p) => days.map((d) => `readings/${p.puck}_${d}`));
-  const docs = await getMany(paths);
+  const need = paths.filter((p) => fresh.has(p.slice(-10)) || !oldDays.has(p));
+  const got = need.length ? await getMany(need) : [];
+  need.forEach((p, i) => { if (!fresh.has(p.slice(-10))) oldDays.set(p, got[i]); });
+  const byPath = new Map(need.map((p, i) => [p, got[i]]));
+  const docs = paths.map((p) => (byPath.has(p) ? byPath.get(p) : oldDays.get(p)));
   const readings = {};
   plants.forEach((p, i) => {
     const pts = docs.slice(i * days.length, (i + 1) * days.length).flatMap((d) => d?.points || []);

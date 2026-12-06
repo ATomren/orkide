@@ -68,9 +68,9 @@ async function send(points) {
 }
 
 function history() {
-  // 5 dager: tørker 18 g/døgn, vannet for 3,2 dager siden (borte 40 min før)
-  const now = Date.now(), dry = 1552, span = 125, rate = 18;
-  const watered = [now - 10 * DAY, now - 3.2 * DAY];
+  // 5 dager: tørker 12 g/døgn, vannet for 4 dager siden (borte 40 min før)
+  const now = Date.now(), dry = 1552, span = 125, rate = 12;
+  const watered = [now - 14 * DAY, now - 4 * DAY];
   const pts = [];
   for (let t = now - 5 * DAY; t <= now; t += 15 * MIN) {
     const last = watered.filter((w) => w <= t).pop();

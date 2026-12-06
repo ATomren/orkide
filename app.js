@@ -173,7 +173,8 @@ function renderOverview(data) {
 // ---------- Skjerm: plantedetalj ----------
 function weightChart(readings, a, now) {
   const W = 680, H = 220, L = 8, R = 8, T = 26, B = 28;
-  const from = now - 14 * DAY;
+  const SPAN_DAYS = 28;
+  const from = now - SPAN_DAYS * DAY;
   const pts = readings.filter((r) => r.t >= from);
   const present = pts.filter((r) => r.g >= 300);
   if (present.length < 2) return "";
@@ -196,12 +197,12 @@ function weightChart(readings, a, now) {
     `<g class="drop-mark"><line x1="${x(w.t)}" x2="${x(w.t)}" y1="${T - 6}" y2="${H - B}"/>
      <path d="M${x(w.t)} ${T - 22} q5 7 0 10 q-5 -3 0 -10z"/></g>`).join("");
   const ticks = [];
-  for (let k = 0; k <= 14; k += 2) {
-    const t = now - (14 - k) * DAY;
-    const lbl = k === 14 ? "i dag" : new Date(t).toLocaleDateString("nb-NO", { weekday: "short" }).replace(".", "");
-    ticks.push(`<text x="${x(t)}" y="${H - 8}" text-anchor="${k === 0 ? "start" : k === 14 ? "end" : "middle"}" class="chart-label">${lbl}</text>`);
+  for (let k = 0; k <= SPAN_DAYS; k += 4) {
+    const t = now - (SPAN_DAYS - k) * DAY;
+    const lbl = k === SPAN_DAYS ? "i dag" : new Date(t).toLocaleDateString("nb-NO", { weekday: "short" }).replace(".", "");
+    ticks.push(`<text x="${x(t)}" y="${H - 8}" text-anchor="${k === 0 ? "start" : k === SPAN_DAYS ? "end" : "middle"}" class="chart-label">${lbl}</text>`);
   }
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vekten de siste 14 dagene, med vanninger markert">
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vekten de siste 28 dagene, med vanninger markert">
     ${guide(a.wet, "nyvannet")}${guide(a.dry, "tørr")}${drops}
     <path d="${d}" class="line"/>${ticks.join("")}</svg>`;
 }
